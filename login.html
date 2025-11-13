@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>로그인</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .landing-container {
+        max-width: 420px;
+        margin: 120px auto;
+        padding: 48px 36px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--bg);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        gap: 32px;
+      }
+      .landing-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: var(--fg);
+      }
+      .landing-subtitle {
+        font-size: 15px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .start-btn {
+        padding: 16px;
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        font-size: 18px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .start-btn:hover {
+        background: #1d4ed8;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="landing-container">
+        <div>
+          <h1 class="landing-title">SAIO 시작하기</h1>
+          <p class="landing-subtitle">한 번의 클릭으로 SAIO와 함께 공부 일정을 관리해보세요.</p>
+        </div>
+        <button id="startBtn" class="start-btn">시작하기</button>
+      </div>
+    </div>
+
+    <script>
+      const USER_KEY = 'user.info.v1';
+
+      const setDefaultUser = () => {
+        const defaultUser = {
+          userId: 'saio-user',
+          userName: 'SAIO 사용자',
+          loginTime: new Date().toISOString()
+        };
+        localStorage.setItem(USER_KEY, JSON.stringify(defaultUser));
+      };
+
+      document.getElementById('startBtn').addEventListener('click', () => {
+        setDefaultUser();
+        window.location.href = 'home.html';
+      });
+
+      // 이미 로그인되어 있으면 바로 홈으로 이동
+      try {
+        const userInfo = localStorage.getItem(USER_KEY);
+        if (userInfo) {
+          const user = JSON.parse(userInfo);
+          if (user.userId && user.userName) {
+            window.location.href = 'home.html';
+          }
+        }
+      } catch (e) {
+        // 무시하고 시작 버튼 화면 유지
+      }
+    </script>
+  </body>
+</html>
+

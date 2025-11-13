@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>홈 - 달력만 간단히</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app with-bottom-space">
+      <main>
+        <div class="todo-container">
+          <h2 style="color:var(--fg);margin-bottom:16px;font-size:18px;">오늘의 TO DO LIST</h2>
+          
+          <div class="todo-stats">
+            <span id="todoCount">0개의 할일</span>
+          </div>
+          
+          <ul id="todoList" class="todo-list read-only"></ul>
+        </div>
+        
+        <div class="calendar-section" id="calendar2Section">
+          <h2 style="color:var(--fg);margin-bottom:16px;font-size:18px;">달력2</h2>
+          
+          <div class="calendar-nav">
+            <button class="nav-btn" id="prevMonth2" aria-label="이전 달">◀</button>
+            <h3 class="current-month" id="currentMonthLabel2"></h3>
+            <button class="nav-btn" id="nextMonth2" aria-label="다음 달">▶</button>
+          </div>
+          
+          <div class="calendar" id="calendar2" role="grid" aria-label="월간 캘린더 - 달력2">
+            <div class="weekday-row" role="row">
+              <div class="weekday" role="columnheader">일</div>
+              <div class="weekday" role="columnheader">월</div>
+              <div class="weekday" role="columnheader">화</div>
+              <div class="weekday" role="columnheader">수</div>
+              <div class="weekday" role="columnheader">목</div>
+              <div class="weekday" role="columnheader">금</div>
+              <div class="weekday" role="columnheader">토</div>
+            </div>
+            <div id="dateGrid2" class="date-grid" role="rowgroup"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" role="navigation" aria-label="하단 내비게이션">
+      <a href="calendar.html" class="nav-item" aria-label="달력">
+        <span class="icon" aria-hidden="true">📅</span>
+        <span class="label">달력</span>
+      </a>
+      <a href="home.html" class="nav-item" aria-label="홈">
+        <span class="icon" aria-hidden="true">🏠</span>
+        <span class="label">홈</span>
+      </a>
+      <a href="profile.html" class="nav-item" aria-label="프로필">
+        <span class="icon" aria-hidden="true">👤</span>
+        <span class="label">프로필</span>
+      </a>
+    </nav>
+
+    <script>
+      // 로그인 체크
+      (() => {
+        const USER_KEY = 'user.info.v1';
+        try {
+          const userInfo = localStorage.getItem(USER_KEY);
+          if (!userInfo) {
+            window.location.href = 'login.html';
+            return;
+          }
+          const user = JSON.parse(userInfo);
+          if (!user.userId || !user.userName) {
+            window.location.href = 'login.html';
+            return;
+          }
+        } catch (e) {
+          window.location.href = 'login.html';
+          return;
+        }
+      })();
+
+      // 홈 페이지 - TO DO LIST + 달력2
+      (() => {
+        // TO DO LIST 요소
+        const todoList = document.getElementById('todoList');
+        const todoCount = document.getElementById('todoCount');
+
+        // 달력2 요소
+        const dateGrid2 = document.getElementById('dateGrid2');
+        const currentMonthLabel2 = document.getElementById('currentMonthLabel2');
+        const prevBtn2 = document.getElementById('prevMonth2');
+        const nextBtn2 = document.getElementById('nextMonth2');
+
+        // 달력2 상태
+        let viewYear2;
+        let viewMonth2;
+
+        // 오늘 날짜 키 생성 (캘린더와 동일한 형식)
+        const getTodayKey = () => {
+          const today = new Date();
+          const year = today.getFullYear();
+          const month = String(today.getMonth() + 1).padStart(2, '0');
+          const day = String(today.getDate()).padStart(2, '0');
+          return `${year}-${month}-${day}`;
+        };
+
+        // 캘린더 이벤트 로드 (캘린더와 동일한 키 사용)
+        const loadCalendarEvents = () => {
+          try {
+            const raw = localStorage.getItem('calendar.events.v1');
+            const data = raw ? JSON.parse(raw) : {};
+            // 기존 데이터 형식 마이그레이션
+            const migrated = {};
+            for (const [date, events] of Object.entries(data)) {
+              if (Array.isArray(events) && events.length > 0) {
+                if (typeof events[0] === 'string') {
+                  migrated[date] = events.map(text => ({ text, completed: false }));
+                } else {
+                  migrated[date] = events;
+                }
+              }
+            }
+            return migrated;
+          } catch {
+            return {};
+          }
+        };
+
+        // 이벤트 저장
+        const saveCalendarEvents = (events) => {
+          localStorage.setItem('calendar.events.v1', JSON.stringify(events));
+          window.dispatchEvent(new StorageEvent('storage', {
+            key: 'calendar.events.v1',
+            newValue: JSON.stringify(events),
+            storageArea: localStorage
+          }));
+        };
+
+        // 오늘의 할일 렌더링 (체크박스 및 삭제 버튼 포함)
+        const renderTodayTodos = () => {
+          const events = loadCalendarEvents();
+          const todayKey = getTodayKey();
+          // 숙제 이벤트 제외 (숙제는 별도로 표시)
+          const todayEvents = (events[todayKey] || []).filter(event => {
+            if (typeof event === 'string') return true;
+            return !event.homeworkId;
+          });
+          
+          // 숙제 데이터에서 오늘 날짜의 숙제 추가
+          const homeworks = loadHomeworks();
+          const todayHomeworks = homeworks
+            .filter(hw => hw.distribution && hw.distribution[todayKey])
+            .map(homework => {
+              const dist = homework.distribution[todayKey];
+              const isOldFormat = typeof dist === 'number';
+              let eventText;
+              if (!isOldFormat && dist.from !== null && dist.to !== null) {
+                const unit = homework.type === 'pages' ? 'p' : '번';
+                eventText = `${homework.name}: ${dist.from}${unit}~${dist.to}${unit}`;
+              } else {
+                const amount = isOldFormat ? dist : dist.amount;
+                const unit = homework.type === 'pages' ? 'P' : '문제';
+                eventText = `${homework.name}: ${amount}${unit}`;
+              }
+              
+              // 완료 상태 확인
+              const completedDates = homework.completedDates || [];
+              const completedSet = Array.isArray(completedDates) ? new Set(completedDates) : completedDates;
+              const isCompleted = completedSet.has(todayKey);
+              
+              return {
+                text: eventText,
+                completed: isCompleted,
+                isHomework: true,
+                homeworkId: homework.id,
+                homeworkDate: todayKey
+              };
+            });
+          
+          const allTodayEvents = [...todayEvents, ...todayHomeworks];
+          
+          todoList.innerHTML = '';
+
+          if (allTodayEvents.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'todo-empty';
+            empty.textContent = '오늘 등록된 할일이 없습니다.';
+            todoList.appendChild(empty);
+            todoCount.textContent = '0개의 할일';
+            return;
+          }
+
+          allTodayEvents.forEach((event, idx) => {
+            const li = document.createElement('li');
+            li.className = 'todo-item read-only-item';
+            if (event.completed) {
+              li.classList.add('completed');
+            }
+            
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'todo-checkbox';
+            checkbox.checked = event.completed || false;
+            checkbox.addEventListener('change', () => {
+              if (event.isHomework) {
+                // 숙제 완료 상태 저장
+                const allHomeworks = loadHomeworks();
+                const hw = allHomeworks.find(h => h.id === event.homeworkId);
+                if (hw) {
+                  if (!hw.completedDates) {
+                    hw.completedDates = [];
+                  } else if (!Array.isArray(hw.completedDates)) {
+                    hw.completedDates = Array.from(hw.completedDates);
+                  }
+                  
+                  if (checkbox.checked) {
+                    if (!hw.completedDates.includes(event.homeworkDate)) {
+                      hw.completedDates.push(event.homeworkDate);
+                    }
+                  } else {
+                    hw.completedDates = hw.completedDates.filter(d => d !== event.homeworkDate);
+                  }
+                  
+                  saveHomeworks(allHomeworks);
+                }
+              } else {
+                const allEvents = loadCalendarEvents();
+                const dateEvents = allEvents[todayKey] || [];
+                const filteredEvents = dateEvents.filter(e => {
+                  if (typeof e === 'string') return true;
+                  return !e.homeworkId;
+                });
+                if (idx < filteredEvents.length) {
+                  filteredEvents[idx].completed = checkbox.checked;
+                  allEvents[todayKey] = filteredEvents;
+                  saveCalendarEvents(allEvents);
+                }
+              }
+              renderTodayTodos();
+              renderCalendar2();
+            });
+            
+            const eventText = typeof event === 'string' ? event : event.text;
+            const isHomework = event.isHomework || event.homeworkId !== undefined;
+            const icon = isHomework ? '📚' : '📝';
+            const source = isHomework ? '숙제' : '캘린더';
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'todo-delete-btn';
+            deleteBtn.textContent = '삭제';
+            deleteBtn.setAttribute('aria-label', '삭제');
+            deleteBtn.addEventListener('click', () => {
+              if (isHomework) {
+                // 숙제인 경우 - 해당 날짜의 숙제 삭제
+                const allHomeworks = loadHomeworks();
+                allHomeworks.forEach(homework => {
+                  if (homework.distribution && homework.distribution[todayKey]) {
+                    // deleteHomeworkDate 함수를 호출해야 하는데, home.html에는 없으므로 직접 처리
+                    delete homework.distribution[todayKey];
+                    if (homework.selectedDates) {
+                      homework.selectedDates = homework.selectedDates.filter(d => d !== todayKey);
+                    }
+                    // 재분배는 나중에 처리하거나 생략
+                  }
+                });
+                saveHomeworks(allHomeworks.filter(hw => Object.keys(hw.distribution || {}).length > 0));
+              } else {
+                // 일반 이벤트인 경우
+                const allEvents = loadCalendarEvents();
+                const dateEvents = allEvents[todayKey] || [];
+                const filteredEvents = dateEvents.filter(e => {
+                  if (typeof e === 'string') return true;
+                  return !e.homeworkId;
+                });
+                filteredEvents.splice(idx, 1);
+                if (filteredEvents.length === 0) {
+                  delete allEvents[todayKey];
+                } else {
+                  allEvents[todayKey] = filteredEvents;
+                }
+                saveCalendarEvents(allEvents);
+              }
+              renderTodayTodos();
+              renderCalendar2();
+            });
+            
+            li.innerHTML = `
+              <span class="todo-icon">${icon}</span>
+              <span class="todo-text">${eventText}</span>
+              <span class="todo-source">${source}</span>
+            `;
+            
+            li.insertBefore(checkbox, li.firstChild);
+            li.appendChild(deleteBtn);
+            todoList.appendChild(li);
+          });
+
+          // 통계 업데이트
+          const completedCount = allTodayEvents.filter(e => e.completed).length;
+          todoCount.textContent = `${allTodayEvents.length}개의 할일 (완료: ${completedCount})`;
+        };
+
+        // 달력 유틸리티
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const ymdOf = (y, mIdx, d) => `${y}-${pad2(mIdx + 1)}-${pad2(d)}`;
+        const todayYmd = () => {
+          const t = new Date();
+          return ymdOf(t.getFullYear(), t.getMonth(), t.getDate());
+        };
+
+        // 달력 데이터 구성
+        const buildMonthDays = (year, monthIndex) => {
+          const first = new Date(year, monthIndex, 1);
+          const last = new Date(year, monthIndex + 1, 0);
+          const numDays = last.getDate();
+          const startWeekday = first.getDay();
+
+          const days = [];
+          // 이전 달 채우기
+          for (let i = 0; i < startWeekday; i++) {
+            const d = new Date(year, monthIndex, -i);
+            days.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), inCurrent: false });
+          }
+          days.reverse();
+          // 현재 달
+          for (let day = 1; day <= numDays; day++) days.push({ y: year, m: monthIndex, d: day, inCurrent: true });
+          // 다음 달(6행 고정)
+          while (days.length % 7 !== 0 || days.length < 42) {
+            const nextIndex = days.length - startWeekday + 1;
+            const d = new Date(year, monthIndex, nextIndex);
+            days.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), inCurrent: false });
+          }
+          return days;
+        };
+
+        // 숙제 데이터 로드
+        const loadHomeworks = () => {
+          try {
+            const raw = localStorage.getItem('calendar.homeworks.v2');
+            return raw ? JSON.parse(raw) : [];
+          } catch { return []; }
+        };
+        
+        // 숙제 데이터 저장
+        const saveHomeworks = (list) => {
+          localStorage.setItem('calendar.homeworks.v2', JSON.stringify(list));
+          window.dispatchEvent(new StorageEvent('storage', {
+            key: 'calendar.homeworks.v2',
+            newValue: JSON.stringify(list),
+            storageArea: localStorage
+          }));
+        };
+
+        // 달력2 렌더링 (읽기 전용 - 달력1의 데이터 및 숙제 표시)
+        const renderCalendar2 = () => {
+          const monthName = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' }).format(new Date(viewYear2, viewMonth2, 1));
+          currentMonthLabel2.textContent = monthName;
+
+          const days = buildMonthDays(viewYear2, viewMonth2);
+          const today = todayYmd();
+          // 달력1의 데이터를 로드 (동기화)
+          const events = loadCalendarEvents();
+          // 숙제 데이터 로드
+          const homeworks = loadHomeworks();
+
+          dateGrid2.innerHTML = '';
+          days.forEach(({ y, m, d, inCurrent }) => {
+            const ymd = ymdOf(y, m, d);
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.setAttribute('role', 'gridcell');
+            if (!inCurrent) cell.classList.add('not-current');
+
+            const header = document.createElement('div');
+            header.className = 'date-label';
+            const num = document.createElement('div');
+            num.className = 'date-num';
+            num.textContent = String(d);
+            if (ymd === today) num.classList.add('today');
+            header.appendChild(num);
+
+            const eventsWrap = document.createElement('div');
+            eventsWrap.className = 'events';
+            
+            // 일반 이벤트 수집 (숙제 이벤트 제외)
+            const eventList = events[ymd] || [];
+            const eventPills = eventList
+              .filter(event => {
+                // homeworkId가 있는 이벤트는 숙제이므로 제외
+                if (typeof event === 'string') return true;
+                return !event.homeworkId;
+              })
+              .map(event => ({
+                type: 'event',
+                text: typeof event === 'string' ? event : event.text,
+                completed: event.completed || false
+              }));
+            
+            // 숙제 데이터 수집
+            const homeworkPills = homeworks
+              .filter(hw => hw.distribution && hw.distribution[ymd])
+              .map(homework => {
+                const dist = homework.distribution[ymd];
+                const isOldFormat = typeof dist === 'number';
+                return {
+                  type: 'homework',
+                  name: homework.name,
+                  amount: isOldFormat ? dist : dist.amount,
+                  range: isOldFormat ? null : { from: dist.from, to: dist.to },
+                  homeworkType: homework.type
+                };
+              });
+            
+            // 모든 이벤트 결합 (일반 이벤트 + 숙제)
+            const allItems = [...eventPills, ...homeworkPills];
+            const itemsToShow = allItems.slice(0, 2);
+            
+            // 이벤트 표시
+            itemsToShow.forEach((item) => {
+              if (item.type === 'event') {
+                const pill = document.createElement('div');
+                pill.className = 'event-pill';
+                pill.textContent = item.text;
+                pill.title = item.text;
+                pill.style.cursor = 'default'; // 클릭 불가
+                if (item.completed) {
+                  pill.classList.add('completed');
+                }
+                eventsWrap.appendChild(pill);
+              } else if (item.type === 'homework') {
+                const homeworkPill = document.createElement('div');
+                homeworkPill.className = 'event-pill homework-pill';
+                if (item.completed) {
+                  homeworkPill.classList.add('completed');
+                }
+                
+                // 체크박스 추가
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'homework-pill-checkbox';
+                checkbox.checked = item.completed || false;
+                checkbox.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  const allHomeworks = loadHomeworks();
+                  const hw = allHomeworks.find(h => h.id === item.homeworkId);
+                  if (hw) {
+                    if (!hw.completedDates) {
+                      hw.completedDates = [];
+                    } else if (!Array.isArray(hw.completedDates)) {
+                      hw.completedDates = Array.from(hw.completedDates);
+                    }
+                    
+                    if (checkbox.checked) {
+                      if (!hw.completedDates.includes(item.homeworkDate)) {
+                        hw.completedDates.push(item.homeworkDate);
+                      }
+                    } else {
+                      hw.completedDates = hw.completedDates.filter(d => d !== item.homeworkDate);
+                    }
+                    
+                    saveHomeworks(allHomeworks);
+                    renderCalendar2();
+                    renderTodayTodos();
+                  }
+                });
+                
+                // 범위가 있으면 범위로 표시, 없으면 개수로 표시 (기존 데이터 호환)
+                let amountText;
+                if (item.range && item.range.from !== null && item.range.to !== null) {
+                  const unit = item.homeworkType === 'pages' ? 'p' : '번';
+                  amountText = `${item.name}: ${item.range.from}${unit}~${item.range.to}${unit}`;
+                } else {
+                  amountText = item.homeworkType === 'pages' 
+                    ? `${item.name}: ${item.amount}P`
+                    : `${item.name}: ${item.amount}문제`;
+                }
+                
+                const textSpan = document.createElement('span');
+                textSpan.textContent = amountText;
+                
+                homeworkPill.appendChild(checkbox);
+                homeworkPill.appendChild(textSpan);
+                homeworkPill.style.cursor = 'default'; // 클릭 불가
+                eventsWrap.appendChild(homeworkPill);
+              }
+            });
+            
+            if (allItems.length > 2) {
+              const more = document.createElement('div');
+              more.className = 'event-pill';
+              more.textContent = `+${allItems.length - 2}`;
+              more.style.cursor = 'default'; // 클릭 불가
+              eventsWrap.appendChild(more);
+            }
+
+            cell.appendChild(header);
+            cell.appendChild(eventsWrap);
+            dateGrid2.appendChild(cell);
+          });
+        };
+
+        // 이벤트 바인딩
+        prevBtn2.addEventListener('click', () => {
+          const d = new Date(viewYear2, viewMonth2 - 1, 1);
+          viewYear2 = d.getFullYear();
+          viewMonth2 = d.getMonth();
+          renderCalendar2();
+        });
+
+        nextBtn2.addEventListener('click', () => {
+          const d = new Date(viewYear2, viewMonth2 + 1, 1);
+          viewYear2 = d.getFullYear();
+          viewMonth2 = d.getMonth();
+          renderCalendar2();
+        });
+
+        // 페이지 포커스 시 데이터 새로고침 (달력1의 변경사항 반영)
+        window.addEventListener('focus', () => {
+          renderTodayTodos();
+          renderCalendar2();
+        });
+
+        // storage 이벤트 리스너 (다른 탭에서 달력1 변경 시 달력2 자동 업데이트)
+        window.addEventListener('storage', (e) => {
+          if (e.key === 'calendar.events.v1' || e.key === 'calendar.homeworks.v2') {
+            renderTodayTodos();
+            renderCalendar2();
+          }
+        });
+
+        // 같은 탭에서 localStorage 변경 감지 (달력1 변경 시 달력2 자동 업데이트)
+        let lastEvents = JSON.stringify(loadCalendarEvents());
+        let lastHomeworks = JSON.stringify(loadHomeworks());
+        setInterval(() => {
+          const currentEvents = JSON.stringify(loadCalendarEvents());
+          const currentHomeworks = JSON.stringify(loadHomeworks());
+          if (currentEvents !== lastEvents || currentHomeworks !== lastHomeworks) {
+            lastEvents = currentEvents;
+            lastHomeworks = currentHomeworks;
+            renderTodayTodos();
+            renderCalendar2();
+          }
+        }, 500); // 0.5초마다 체크
+
+        // 초기화
+        const now = new Date();
+        viewYear2 = now.getFullYear();
+        viewMonth2 = now.getMonth();
+        
+        renderTodayTodos();
+        renderCalendar2();
+      })();
+    </script>
+  </body>
+  </html>
+
+

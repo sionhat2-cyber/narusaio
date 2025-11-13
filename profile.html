@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>프로필</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .profile-container {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .creator-card {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px 28px;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .creator-title {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--fg);
+        text-align: center;
+      }
+      .creator-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        font-size: 16px;
+      }
+      .creator-item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        font-weight: 600;
+        color: var(--fg);
+      }
+      .creator-role {
+        min-width: 56px;
+        font-size: 14px;
+        color: var(--muted);
+        text-align: right;
+      }
+      .logout-btn {
+        width: 100%;
+        padding: 12px;
+        background: transparent;
+        color: var(--danger);
+        border: 1px solid var(--danger);
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .logout-btn:hover {
+        background: var(--danger);
+        color: white;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app with-bottom-space">
+      <header class="app-header">
+        <div class="left-actions"></div>
+        <h1 class="current-month">프로필</h1>
+        <div class="right-actions"></div>
+      </header>
+      <main>
+        <div class="profile-container">
+          <div class="creator-card">
+            <h2 class="creator-title">제작자</h2>
+            <ul class="creator-list">
+              <li class="creator-item"><span class="creator-role">CDO</span>10203 김민성</li>
+              <li class="creator-item"><span class="creator-role">COO</span>10206 김유한</li>
+              <li class="creator-item"><span class="creator-role">CEO</span>10209 박시온</li>
+              <li class="creator-item"><span class="creator-role">CSO</span>10225 이태규</li>
+              <li class="creator-item"><span class="creator-role">CMO</span>10235 황수민</li>
+            </ul>
+          </div>
+          <button class="logout-btn" id="logoutBtn">로그아웃</button>
+        </div>
+      </main>
+    </div>
+
+    <nav class="bottom-nav" role="navigation" aria-label="하단 내비게이션">
+      <a href="calendar.html" class="nav-item" aria-label="달력">
+        <span class="icon" aria-hidden="true">📅</span>
+        <span class="label">달력</span>
+      </a>
+      <a href="home.html" class="nav-item" aria-label="홈">
+        <span class="icon" aria-hidden="true">🏠</span>
+        <span class="label">홈</span>
+      </a>
+      <a href="profile.html" class="nav-item" aria-label="프로필">
+        <span class="icon" aria-hidden="true">👤</span>
+        <span class="label">프로필</span>
+      </a>
+    </nav>
+
+    <script>
+      // 로그인 체크
+      const USER_KEY = 'user.info.v1';
+      let userInfo = null;
+
+      try {
+        const userInfoStr = localStorage.getItem(USER_KEY);
+        if (!userInfoStr) {
+          window.location.href = 'login.html';
+        } else {
+          userInfo = JSON.parse(userInfoStr);
+          if (!userInfo.userId || !userInfo.userName) {
+            window.location.href = 'login.html';
+          }
+        }
+      } catch (e) {
+        window.location.href = 'login.html';
+      }
+
+      // 프로필 정보는 제작자 정보로 대체되어 별도 표시가 필요 없습니다.
+
+      // 로그아웃 기능
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        if (confirm('로그아웃 하시겠습니까?')) {
+          localStorage.removeItem(USER_KEY);
+          window.location.href = 'login.html';
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>캘린더 앱</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app with-bottom-space">
+      <header class="app-header">
+        <div class="left-actions">
+          <button class="nav-btn" id="prevMonth" aria-label="이전 달">◀</button>
+          <button class="today-btn" id="goToday">오늘</button>
+          <button class="nav-btn" id="nextMonth" aria-label="다음 달">▶</button>
+        </div>
+        <h1 class="current-month" id="currentMonthLabel" aria-live="polite"></h1>
+        <div class="right-actions">
+          <button class="today-btn" id="addHomeworkBtn">숙제 입력하기</button>
+          <label class="switch" title="다크 모드">
+            <input type="checkbox" id="darkToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </header>
+
+      <main class="calendar" id="calendar1" role="grid" aria-label="월간 캘린더 - 달력1">
+        <div class="weekday-row" role="row">
+          <div class="weekday" role="columnheader">일</div>
+          <div class="weekday" role="columnheader">월</div>
+          <div class="weekday" role="columnheader">화</div>
+          <div class="weekday" role="columnheader">수</div>
+          <div class="weekday" role="columnheader">목</div>
+          <div class="weekday" role="columnheader">금</div>
+          <div class="weekday" role="columnheader">토</div>
+        </div>
+        <div id="dateGrid" class="date-grid" role="rowgroup"></div>
+      </main>
+    </div>
+
+    <!-- 이벤트 모달 -->
+    <div id="eventModal" class="modal" aria-hidden="true" aria-labelledby="eventModalTitle" role="dialog">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-content" role="document">
+        <div class="modal-header">
+          <h2 id="eventModalTitle"></h2>
+          <button class="icon-btn" id="closeModal" aria-label="닫기">✕</button>
+        </div>
+        <div class="modal-body">
+          <form id="eventForm" autocomplete="off">
+            <input id="eventInput" type="text" placeholder="일정 입력 후 Enter" aria-label="일정 입력" />
+          </form>
+          <ul id="eventList" class="event-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 숙제 입력 모달 -->
+    <div id="homeworkModal" class="modal" aria-hidden="true" aria-labelledby="homeworkModalTitle" role="dialog">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-content" role="document">
+        <div class="modal-header">
+          <h2 id="homeworkModalTitle">숙제 입력하기</h2>
+          <button class="icon-btn" id="closeHomeworkModal" aria-label="닫기">✕</button>
+        </div>
+        <div class="modal-body">
+          <form id="homeworkForm" autocomplete="off">
+            <div class="form-row">
+              <label for="homeworkName">숙제 이름</label>
+              <input id="homeworkName" type="text" placeholder="예: 수학 문제집 5단원" required />
+            </div>
+            <div class="form-row two-col">
+              <div>
+                <label for="homeworkStart">시작 기한</label>
+                <div class="inline-suffix">
+                  <input id="homeworkStart" type="date" required />
+                </div>
+              </div>
+              <div>
+                <label for="homeworkEnd">마감 기한</label>
+                <div class="inline-suffix">
+                  <input id="homeworkEnd" type="date" required />
+                  <span class="suffix" id="startRefHint">시작기한</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="row-between">
+                <label id="pagesLabel">숙제 페이지</label>
+                <label class="mini-switch" title="페이지/문제수 전환">
+                  <input type="checkbox" id="homeworkTypeSwitch" />
+                  <span class="mini-slider"></span>
+                  <span class="mini-switch-text" id="typeText">페이지</span>
+                </label>
+              </div>
+              <!-- 페이지 범위 -->
+              <div id="pagesRange" class="two-col">
+                <div class="inline-suffix">
+                  <input class="number-sm" id="homeworkPageStart" type="number" min="1" placeholder="예: 12" />
+                  <span class="suffix">P 부터</span>
+                </div>
+                <div class="inline-suffix">
+                  <input class="number-sm" id="homeworkPageEnd" type="number" min="1" placeholder="예: 27" />
+                  <span class="suffix">p 까지</span>
+                </div>
+              </div>
+              <!-- 문제 범위 -->
+              <div id="problemsRange" class="two-col" style="display:none">
+                <div class="inline-suffix">
+                  <input class="number-sm" id="homeworkProblemStart" type="number" min="1" placeholder="예: 1" />
+                  <span class="suffix">번 부터</span>
+                </div>
+                <div class="inline-suffix">
+                  <input class="number-sm" id="homeworkProblemEnd" type="number" min="1" placeholder="예: 30" />
+                  <span class="suffix">번 까지</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="row-label">진행일</span>
+              <div class="weekday-group" role="group" aria-label="진행 요일 선택">
+                <button type="button" class="weekday-chip" data-day="mon" aria-pressed="false">월</button>
+                <button type="button" class="weekday-chip" data-day="tue" aria-pressed="false">화</button>
+                <button type="button" class="weekday-chip" data-day="wed" aria-pressed="false">수</button>
+                <button type="button" class="weekday-chip" data-day="thu" aria-pressed="false">목</button>
+                <button type="button" class="weekday-chip" data-day="fri" aria-pressed="false">금</button>
+                <button type="button" class="weekday-chip" data-day="sat" aria-pressed="false">토</button>
+                <button type="button" class="weekday-chip" data-day="sun" aria-pressed="false">일</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="row-between" style="margin-bottom: 8px;">
+                <span class="row-label">숙제 진행예정일</span>
+                <span id="homeworkDayCount" style="font-weight: 600; color: var(--accent);">0 DAY</span>
+              </div>
+              <div id="homeworkScheduleCalendar" class="homework-calendar"></div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="today-btn">저장</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav" role="navigation" aria-label="하단 내비게이션">
+      <a href="calendar.html" class="nav-item" aria-label="달력">
+        <span class="icon" aria-hidden="true">📅</span>
+        <span class="label">달력</span>
+      </a>
+      <a href="home.html" class="nav-item" aria-label="홈">
+        <span class="icon" aria-hidden="true">🏠</span>
+        <span class="label">홈</span>
+      </a>
+      <a href="profile.html" class="nav-item" aria-label="프로필">
+        <span class="icon" aria-hidden="true">👤</span>
+        <span class="label">프로필</span>
+      </a>
+    </nav>
+
+    <script src="app.js"></script>
+  </body>
+  </html>

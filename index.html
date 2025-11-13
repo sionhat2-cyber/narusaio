@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>리다이렉트 중...</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <script>
+      // 로그인 페이지로 리다이렉트
+      (() => {
+        const USER_KEY = 'user.info.v1';
+        try {
+          const userInfo = localStorage.getItem(USER_KEY);
+          if (!userInfo) {
+            window.location.href = 'login.html';
+            return;
+          }
+          const user = JSON.parse(userInfo);
+          if (!user.userId || !user.userName) {
+            window.location.href = 'login.html';
+            return;
+          }
+          // 로그인되어 있으면 홈 페이지로
+          window.location.href = 'home.html';
+        } catch (e) {
+          window.location.href = 'login.html';
+        }
+      })();
+    </script>
+    <div class="app">
+      <p style="text-align: center; padding: 40px; color: var(--muted);">리다이렉트 중...</p>
+    </div>
+  </body>
+  </html>
